@@ -69,20 +69,103 @@ This decoupling keeps the API layer clean and scalable while centralizing simula
 
 ## 💻 Local Setup
 
-* Setup Docker and Docker Compose CLI on your system
-* Clone the repo using `git clone https://github.com/V-Srivatsan/marketflow.git`
-* Open Powershell (Windows) / Terminal (macOS / Linux) in the project directory
-* Run the following commands to set up the testing environment
-  - Start the containers
-    ```
-    docker compose up
-    docker compose exec -it server sh 
-    ```
-  - Once in the server instance, initialize the database
-    ```
-    python3
-    >>> from lib.test import *
-    >>> import asyncio
-    >>> asyncio.run(create_test_stocks())
-    ```
-* That's it! Open `http://localhost:3000` to view the site
+### Prerequisites
+
+* Docker and the Docker Compose CLI
+
+### 1. Clone and start the containers
+
+```sh
+git clone https://github.com/GryffinX/MarketFlow-SMS-.git
+cd MarketFlow-SMS-
+docker compose up -d
+```
+
+This starts the services `client`, `api`, `engine`, `mira`, `cache` (Redis) and `db` (PostgreSQL). The first start takes a minute while dependencies install. Follow the logs with `docker compose logs -f api`.
+
+### 2. Create the database tables
+
+Run the migrations inside the `api` container:
+
+```sh
+docker compose exec api tortoise -c lib.db.TORTOISE_ORM migrate
+```
+
+### 3. Seed the test stocks
+
+Open a Python shell in the `api` container:
+
+```sh
+docker compose exec api python3
+```
+
+Then run the following. Tortoise must be initialised before any model is used:
+
+```python
+import asyncio
+from tortoise import Tortoise
+from lib.db import TORTOISE_ORM
+from lib.test import create_test_stocks
+
+async def main():
+    await Tortoise.init(config=TORTOISE_ORM)
+    await create_test_stocks()
+    await Tortoise.close_connections()
+
+asyncio.run(main())
+```
+
+This creates *Apple Inc.*, *Amazon* and *Google*. Run it only once; running it again creates duplicates.
+
+### 4. Create user accounts
+
+Users can sign up at `http://localhost:3000`. To create test accounts in bulk, run this in the same Python shell as step 3:
+
+```python
+from modules.user.models import User
+
+USERS = {"alice": "alice123", "bob": "bob123", "carol": "carol123"}
+
+async def create_users():
+    await Tortoise.init(config=TORTOISE_ORM)
+    for name, pw in USERS.items():
+        user = User(username=name, password=pw)  # password is hashed with bcrypt
+        user.verified = True                     # unverified users cannot trade
+        await user.save()
+    await Tortoise.close_connections()
+
+asyncio.run(create_users())
+```
+
+New users start with a balance of 100000. Accounts created through sign-up must be verified by an admin before they can trade.
+
+### 5. Run the market
+
+Open `http://localhost:3000/admin` and log in with the admin credentials from `compose.yaml` (default `admin` / `admin`). From the admin panel you can:
+
+* **Start or stop the market.** Prices update every ~2 seconds while it is running.
+* **Trigger chart patterns or price shocks** on a stock. The market must be running.
+* **Verify or suspend users.**
+* **Broadcast news.**
+
+Then open `http://localhost:3000` to trade.
+
+### Admin API
+
+Every admin action is also available over REST. Log in to get a token and send it as-is in the `Authorization` header (no `Bearer` prefix):
+
+| Action | Request |
+| --- | --- |
+| Admin login | `POST /admin/login` `{"username": "...", "password": "..."}` |
+| Market status / start / stop | `GET` / `POST` / `DELETE /admin/stock` |
+| List stocks (to get IDs) | `GET /stocks/` |
+| Trigger pattern | `POST /admin/patterns` `{"events": [{"id": "<stock_id>", "pattern": "double_top"}]}` |
+| Price shock | `POST /admin/events` `{"events": [{"id": "<stock_id>", "to": 6500, "duration": 20}]}` |
+| List users | `GET /admin/user` |
+| Verify / suspend a user | `PUT` / `DELETE /admin/user/{username}` |
+| Verify / suspend several users | `PUT` / `DELETE /admin/user` `{"users": ["alice", "bob"]}` |
+| Broadcast news | `POST /admin/news` `{"message": "..."}` |
+
+Available patterns: `bullish_flag`, `bearish_flag`, `bullish_pennant`, `bearish_pennant`, `double_top`, `double_bottom`, `head_and_shoulders`, `inverse_head_and_shoulders`, `rising_wedge`, `falling_wedge`, `rectangle`, `cup_and_handle`, `inverted_cup_and_handle`.
+
+The API runs at `http://localhost:8000`. The full spec is in `Marketflow.openapi.json`.
