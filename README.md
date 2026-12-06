@@ -145,7 +145,8 @@ Open `http://localhost:3000/admin` and log in with the admin credentials from `c
 
 * **Start or stop the market.** Prices update every ~2 seconds while it is running.
 * **Trigger chart patterns or price shocks** on a stock. The market must be running.
-* **Verify or suspend users.**
+* **Manage accounts:** create users, change passwords and balances, verify, suspend or delete them.
+* **Add new stocks** with a starting price.
 * **Broadcast news.**
 
 Then open `http://localhost:3000` to trade.
@@ -159,9 +160,13 @@ Every admin action is also available over REST. Log in to get a token and send i
 | Admin login | `POST /admin/login` `{"username": "...", "password": "..."}` |
 | Market status / start / stop | `GET` / `POST` / `DELETE /admin/stock` |
 | List stocks (to get IDs) | `GET /stocks/` |
+| Add a stock | `POST /admin/stocks` `{"name": "Tesla", "price": 5000}` |
 | Trigger pattern | `POST /admin/patterns` `{"events": [{"id": "<stock_id>", "pattern": "double_top"}]}` |
 | Price shock | `POST /admin/events` `{"events": [{"id": "<stock_id>", "to": 6500, "duration": 20}]}` |
 | List users | `GET /admin/user` |
+| Create account | `POST /admin/account` `{"username": "...", "password": "...", "balance": 100000, "verified": true}` |
+| Change password / balance | `PATCH /admin/account/{username}` `{"password": "...", "balance": 50000}` (either field) |
+| Delete account | `DELETE /admin/account/{username}` |
 | Verify / suspend a user | `PUT` / `DELETE /admin/user/{username}` |
 | Verify / suspend several users | `PUT` / `DELETE /admin/user` `{"users": ["alice", "bob"]}` |
 | Broadcast news | `POST /admin/news` `{"message": "..."}` |

@@ -24,6 +24,21 @@ export const makeRequest = async(
 }
 
 
+// Returns an error message if the response is an API error, otherwise null.
+// Handles both `{ detail: { message } }` and FastAPI validation errors (`{ detail: [...] }`).
+export const getErrorMessage = (data: { detail?: unknown }): string | null => {
+    const detail = data?.detail
+    if (!detail) return null
+    if (Array.isArray(detail)) {
+        const first = detail[0] as { loc?: unknown[], msg?: string } | undefined
+        const field = first?.loc?.at(-1)
+        return first?.msg ? `${field ? `${field}: ` : ''}${first.msg}` : 'Invalid input'
+    }
+    if (typeof detail === 'object' && 'message' in detail) return String(detail.message)
+    return typeof detail === 'string' ? detail : 'Request failed'
+}
+
+
 export const getFormData = async (form: HTMLFormElement) => {
     const res: Record<string, string> = {}
     form.querySelectorAll('input').forEach((input) => {

@@ -6,6 +6,8 @@ import tailwindcss from '@tailwindcss/vite'
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: {
-    allowedHosts: ['7a078d860d1d.ngrok-free.app']
+    allowedHosts: ['7a078d860d1d.ngrok-free.app'],
+    // File-change events don't reach Docker containers on Windows, so poll for edits
+    watch: { usePolling: true, interval: 300 },
   }
 })

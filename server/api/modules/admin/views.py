@@ -3,8 +3,15 @@ import os, requests
 import middleware
 from modules.misc.views import NEWS_UPDATES
 
+from tortoise.exceptions import IntegrityError
+from tortoise.transactions import in_transaction
+
 from . import forms
+from lib.cache import Cache
 from modules.user.models import User
+from modules.stock.models import Stock, StockEntry
+
+CACHE = Cache()
 
 router = APIRouter()
 
@@ -55,8 +62,8 @@ async def trigger_pattern(data: forms.StockEventForm, _: None = Depends(middlewa
 @router.get('/user')
 async def get_user(_: None = Depends(middleware.check_admin)):
     return {"users": [
-        {"username": user.username, "verified": user.verified}
-        for user in await User.all()
+        {"username": user.username, "verified": user.verified, "balance": user.balance}
+        for user in await User.all().order_by("username")
     ]}
 
 @router.put('/user/{username}')
@@ -80,3 +87,55 @@ async def verify_users(form: forms.UsersForm, _: None = Depends(middleware.check
 async def suspend_users(form: forms.UsersForm, _: None = Depends(middleware.check_admin)):
     await User.filter(username__in=form.users).update(verified=False)
     return { "message": "Users suspended successfully" }
+
+
+
+@router.post('/account')
+async def create_account(form: forms.CreateAccountForm, _: None = Depends(middleware.check_admin)):
+    username = form.username.strip()
+    if not username: raise HTTPException(400, detail={"message": "Username cannot be empty"})
+
+    user = User(username=username, password=form.password, balance=form.balance)
+    user.verified = form.verified
+    try: await user.save()
+    except IntegrityError: raise HTTPException(400, detail={"message": "Username already taken!"})
+
+    return {"message": f"Account '{username}' created successfully."}
+
+@router.patch('/account/{username}')
+async def update_account(username: str, form: forms.UpdateAccountForm, _: None = Depends(middleware.check_admin)):
+    if form.password is None and form.balance is None:
+        raise HTTPException(400, detail={"message": "Nothing to update"})
+
+    user = await User.get_or_none(username=username)
+    if not user: raise HTTPException(404, detail={"message": "User not found!"})
+
+    if form.password is not None: user.set_password(form.password)
+    if form.balance is not None: user.balance = form.balance
+    await user.save()
+    return {"message": f"Account '{username}' updated successfully."}
+
+@router.delete('/account/{username}')
+async def delete_account(username: str, _: None = Depends(middleware.check_admin)):
+    # Holdings and transactions are removed with the user (ON DELETE CASCADE)
+    res = await User.filter(username=username).delete()
+    if not res: raise HTTPException(404, detail={"message": "User not found!"})
+    return {"message": f"Account '{username}' deleted."}
+
+
+
+@router.post('/stocks')
+async def create_stock(form: forms.CreateStockForm, _: None = Depends(middleware.check_admin)):
+    name = form.name.strip()
+    if not name: raise HTTPException(400, detail={"message": "Stock name cannot be empty"})
+    if await Stock.exists(name=name):
+        raise HTTPException(400, detail={"message": f"A stock named '{name}' already exists"})
+
+    async with in_transaction():
+        stock = await Stock.create(name=name)
+        entry = StockEntry(value=form.price, stock=stock)
+        await entry.save(is_update=False)
+
+    # Make the price available to traders right away; the engine takes over at its next candle
+    CACHE.set(stock.uid.hex, str(entry))
+    return {"message": f"Stock '{name}' added at ₹{form.price:.2f}.", "uid": stock.uid.hex}

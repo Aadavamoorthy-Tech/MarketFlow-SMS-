@@ -67,24 +67,35 @@ class StockProvider(threading.Thread):
         
         self.__publisher.publish(json.dumps(updates))
 
+    async def __sync_stocks(self, stocks: list[Stock], cache: Cache) -> list[Stock]:
+        # Picks up stocks added (e.g. from the admin panel) since the last sync.
+        # Only stocks that already have at least one entry can be simulated.
+        known = {stock.uid.hex for stock in stocks}
+        for stock in await Stock.all():
+            uid = stock.uid.hex
+            if uid in known: continue
+
+            entry = await StockEntry.filter(stock=stock).order_by("-timestamp").first()
+            if entry is None: continue
+
+            cache.set(uid, str(entry))
+            self.__events.setdefault(uid, [])
+            stocks.append(stock)
+        return stocks
+
     async def __main(self):
         if self.started.is_set(): return None
         self.started.set()
 
         cache = Cache()
-        stocks = [i for i in await Stock.all()]
-
-        for entry in await StockEntry.all().order_by("-timestamp")\
-            .limit(len(stocks)).prefetch_related("stock"):
-            
-            cache.set(entry.stock.uid.hex, str(entry))
-            self.__events[entry.stock.uid.hex] = []
+        stocks = await self.__sync_stocks([], cache)
 
         delta_time = 0
         while self.started.is_set():
-                        
+
             if delta_time == self.__trigger:
                 delta_time = 0
+                stocks = await self.__sync_stocks(stocks, cache)
 
                 updates = await self.__get_updates(datetime.datetime.now() - datetime.timedelta(seconds=self.__update))
                 new_data = {}

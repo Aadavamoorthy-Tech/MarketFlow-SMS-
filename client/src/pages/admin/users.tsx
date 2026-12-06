@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
-import { CheckSquare, Check, Activity } from "lucide-react";
-import { makeRequest, showMessage } from "../../lib/utils";
+import { CheckSquare, Check, Activity, UserPlus, KeyRound, Trash2 } from "lucide-react";
+import { makeRequest, showMessage, getErrorMessage } from "../../lib/utils";
+import AccountDialogs, { type AccountDialog } from "./accounts";
 
 type User = {
   username: string
   verified: boolean
+  balance: number
 }
 
 const Users = () => {
@@ -14,10 +16,18 @@ const Users = () => {
   const [users, setUsers] = useState<User[]>([]);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
-  useEffect(() => {
+  const [dialog, setDialog] = useState<AccountDialog>(null);
+
+  const loadUsers = () => {
     makeRequest("admin/user", "GET", undefined, true)
-      .then((data) => setUsers(data.users))
-  }, [])
+      .then((data) => {
+        const err = getErrorMessage(data)
+        if (err) return showMessage(err, true)
+        setUsers(data.users)
+      })
+  }
+
+  useEffect(loadUsers, [])
 
   const filteredUsers = users.filter(u => (
     u.username.toLowerCase().includes(search.toLowerCase()) &&
@@ -38,8 +48,10 @@ const Users = () => {
       `admin/user/${id}`, action === 'verify' ? "PUT" : "DELETE",
       undefined, true
     ).then((data) => {
+      const err = getErrorMessage(data)
+      if (err) return showMessage(err, true)
       showMessage(data.message)
-      setUsers(users.map(u => u.username === id ? {username: id, verified: action === 'verify'} : u))
+      setUsers(users.map(u => u.username === id ? { ...u, verified: action === 'verify' } : u))
     })
   };
 
@@ -58,7 +70,12 @@ const Users = () => {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-semibold">Users</h1>
-        <div className="relative">
+        <div className="flex items-center gap-3">
+          <button
+            onClick={() => setDialog({ kind: 'create' })}
+            className="px-4 py-2 bg-primary text-white text-sm font-medium rounded-lg hover:bg-primary-hover transition-colors flex items-center gap-2">
+            <UserPlus className="w-4 h-4" /> New account
+          </button>
           <input
             type="text"
             placeholder="Search username"
@@ -105,13 +122,14 @@ const Users = () => {
               ) : <></>}
               <th className={`p-4 font-medium ${filter !== 'suspended' ? 'pl-6' : ''}`}>Username</th>
               <th className="p-4 font-medium">Status</th>
+              <th className="p-4 font-medium text-right">Balance</th>
               <th className="p-4 font-medium text-right pr-6">Actions</th>
             </tr>
           </thead>
           <tbody>
             {filteredUsers.length === 0 ? (
               <tr>
-                <td colSpan={5} className="p-12 text-center text-muted-foreground">
+                <td colSpan={6} className="p-12 text-center text-muted-foreground">
                   {filter === 'suspended' ? "No suspended users. You're all caught up." : "No users found."}
                 </td>
               </tr>
@@ -137,12 +155,15 @@ const Users = () => {
                       <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-amber-500/10 text-amber-500 rounded-full text-xs font-medium"><Activity className="w-3 h-3" /> Suspended</span>
                     }
                   </td>
+                  <td className="p-4 text-right tabular-nums">₹{user.balance.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</td>
                   <td className="p-4 text-right pr-6">
                     <div className="flex gap-2 justify-end opacity-0 group-hover:opacity-100 transition-opacity">
                       {user.verified ?
                         <button onClick={() => handleAction(user.username, 'suspend')} className="px-3 py-1.5 rounded-md text-xs font-medium border border-destructive text-destructive hover:bg-destructive/10 transition-colors">Suspend</button> :
                         <button onClick={() => handleAction(user.username, 'verify')} className="px-3 py-1.5 rounded-md text-xs font-medium bg-success text-white hover:bg-success/90 transition-colors">Verify</button>
                       }
+                      <button onClick={() => setDialog({ kind: 'edit', user })} title="Change password or balance" className="px-2 py-1.5 rounded-md text-xs font-medium border border-border hover:bg-secondary transition-colors"><KeyRound className="w-3.5 h-3.5" /></button>
+                      <button onClick={() => setDialog({ kind: 'delete', user })} title="Delete account" className="px-2 py-1.5 rounded-md text-xs font-medium border border-destructive text-destructive hover:bg-destructive/10 transition-colors"><Trash2 className="w-3.5 h-3.5" /></button>
                     </div>
                   </td>
                 </tr>
@@ -151,6 +172,8 @@ const Users = () => {
           </tbody>
         </table>
       </div>
+
+      <AccountDialogs dialog={dialog} onClose={() => setDialog(null)} onDone={loadUsers} />
     </div>
   );
 }

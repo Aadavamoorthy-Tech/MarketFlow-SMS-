@@ -4,11 +4,12 @@ import LoginForm from "./login"
 import Control from "./control"
 import News from "./news"
 import Users from "./users"
+import Stocks from "./stocks"
 import Influence from "./influence/influence"
 
 const AdminPage = () => {
     const [logged, setLogged] = useState(false)
-    const [activeTab, setActiveTab] = useState<'control' | 'users' | 'influence'>('control')
+    const [activeTab, setActiveTab] = useState<'control' | 'users' | 'stocks' | 'influence'>('control')
 
     return (!logged ?
         <main className="flex flex-col items-center justify-center bg-background p-4 relative overflow-hidden">
@@ -47,6 +48,12 @@ const AdminPage = () => {
                             Users
                         </button>
                         <button
+                            onClick={() => setActiveTab('stocks')}
+                            className={`pb-4 pt-4 border-b-2 font-medium transition-colors ${activeTab === 'stocks' ? 'border-primary text-foreground' : 'border-transparent hover:text-foreground'}`}
+                        >
+                            Stocks
+                        </button>
+                        <button
                             onClick={() => setActiveTab('influence')}
                             className={`pb-4 pt-4 border-b-2 font-medium transition-colors ${activeTab === 'influence' ? 'border-primary text-foreground' : 'border-transparent hover:text-foreground'}`}
                         >
@@ -62,6 +69,7 @@ const AdminPage = () => {
                 <div className="max-w-6xl mx-auto relative z-10">
                     {
                         activeTab === 'users' ? <Users /> :
+                        activeTab === 'stocks' ? <Stocks /> :
                         activeTab === 'control' ?
                             <div className="flex flex-col lg:flex-row gap-5">
                                 <div className="flex-1"><Control /></div>
