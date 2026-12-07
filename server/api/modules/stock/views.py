@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 import requests, os, asyncio, json
 import middleware
 from lib.cache import Cache
@@ -32,6 +32,8 @@ router.add_websocket_route('/', consumer.StockConsumer.as_asgi())
 
 @router.get('/mira/{stock_id}')
 async def ask_mira(stock_id: str, user: str = Depends(middleware.get_user)):
+    if MIRA_HOST is None:
+        raise HTTPException(503, detail={"message": "Mira is not available on this deployment"})
     data = await logic.ask_mira(user, stock_id, CACHE)
     res = requests.post(MIRA_HOST + '/', json=data)
     return res.json()

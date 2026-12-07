@@ -1,40 +1,51 @@
-# Render Blueprint for MarketFlow: API, engine, Mira, Postgres and Key Value.
+# Render Blueprint for MarketFlow on Render's FREE tier (no payment method needed).
 # The React client is deployed separately on Vercel (see README).
 #
-# All resources must be in the same region to talk over Render's private network.
-# Region cannot be changed after creation; change it here before the first deploy if needed.
+# Free-tier limits to keep in mind:
+#  - Free web services sleep after 15 minutes without inbound traffic. When the engine
+#    sleeps, the market stops. Keep both services awake during the event with an uptime
+#    pinger hitting /health every 5 minutes (see README).
+#  - 750 free instance hours per workspace per month. Two services awake 24/7 would use
+#    ~1488, so only keep them awake around the event.
+#  - Free Postgres expires 30 days after creation (14-day grace period, then it is deleted).
+#  - Free services can't receive private-network traffic, so the API calls the engine on
+#    its public URL. ENGINE_KEY makes sure only the API can control it.
+#  - Mira is not included: private services and enough RAM for torch are paid only.
+#
+# All resources must be in the same region. Region can't be changed after creation.
 
 databases:
   - name: marketflow-db
     region: singapore
-    plan: 0.1c-256mb
+    plan: free
     databaseName: marketflow
     user: marketflow
-    ipAllowList: []  # private network only
 
 services:
   # ---- Redis-compatible cache, pub/sub and websocket channel layer ----
   - type: keyvalue
     name: marketflow-cache
     region: singapore
-    plan: 256mb
+    plan: free
     maxmemoryPolicy: noeviction  # never drop live prices or channel messages
     ipAllowList: []  # private network only
 
   # ---- Market simulation engine (must be exactly one instance) ----
-  - type: pserv
+  - type: web
     name: marketflow-engine
     runtime: python
     region: singapore
-    plan: 0.5c-512mb
-    numInstances: 1
+    plan: free
     rootDir: server/engine
     buildCommand: pip install -r requirements.txt
     startCommand: fastapi run main.py --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
     autoDeployTrigger: 'off'  # a redeploy stops the market; deploy manually, never mid-event
     envVars:
       - key: PYTHON_VERSION
         value: 3.12.8
+      - key: ENGINE_KEY
+        generateValue: true
       - key: DB_URL
         fromDatabase:
           name: marketflow-db
@@ -54,31 +65,16 @@ services:
       - key: CACHE_SSL_CERT
         value: None
 
-  # ---- Mira AI assistant (optional) ----
-  # To skip it, remove this block AND the MIRA_HOST entry under marketflow-api.
-  - type: pserv
-    name: marketflow-mira
-    runtime: python
-    region: singapore
-    plan: 1c-2g  # torch needs more than 512 MB
-    rootDir: server/mira
-    buildCommand: pip install -r requirements-render.txt
-    startCommand: fastapi run main.py --host 0.0.0.0 --port $PORT
-    autoDeployTrigger: 'off'
-    envVars:
-      - key: PYTHON_VERSION
-        value: 3.12.8
-
   # ---- Public REST + websocket API ----
   - type: web
     name: marketflow-api
     runtime: python
     region: singapore
-    plan: 0.5c-512mb
+    plan: free
     rootDir: server/api
     buildCommand: pip install -r requirements.txt
-    preDeployCommand: tortoise -c lib.db.TORTOISE_ORM migrate
-    startCommand: fastapi run main.py --host 0.0.0.0 --port $PORT
+    # Free services have no pre-deploy step, so migrations run on start (safe to repeat)
+    startCommand: tortoise -c lib.db.TORTOISE_ORM migrate && fastapi run main.py --host 0.0.0.0 --port $PORT
     healthCheckPath: /health
     autoDeployTrigger: 'off'
     envVars:
@@ -92,6 +88,13 @@ services:
         generateValue: true
       - key: TORTOISE_ORM
         value: lib.db.TORTOISE_ORM
+      - key: ENGINE_HOST
+        sync: false  # the engine's public URL, e.g. https://marketflow-engine.onrender.com
+      - key: ENGINE_KEY
+        fromService:
+          type: web
+          name: marketflow-engine
+          envVarKey: ENGINE_KEY
       - key: DB_URL
         fromDatabase:
           name: marketflow-db
@@ -110,13 +113,3 @@ services:
         value: "false"
       - key: CACHE_SSL_CERT
         value: None
-      - key: ENGINE_HOST
-        fromService:
-          type: pserv
-          name: marketflow-engine
-          property: hostport
-      - key: MIRA_HOST
-        fromService:
-          type: pserv
-          name: marketflow-mira
-          property: hostport
