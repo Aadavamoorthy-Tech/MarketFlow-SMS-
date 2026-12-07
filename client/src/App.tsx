@@ -69,7 +69,7 @@ const Navbar = () => {
 		<header className="h-14 border-b border-border flex items-center px-4 md:px-28 justify-between shrink-0 bg-background z-40 fixed top-0 left-0 right-0">
 			<div className="flex items-center gap-8">
 				<div className="font-semibold text-2xl flex items-center gap-2">
-					<NavLink to='/'>Marketflow</NavLink>
+					<NavLink to={logged ? (loc.pathname === '/stocks' ? '#' : '/stocks') : '/'}>Marketflow</NavLink>
 				</div>
 			</div>
 
