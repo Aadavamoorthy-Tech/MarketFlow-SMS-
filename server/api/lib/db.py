@@ -1,9 +1,10 @@
+import re
 from tortoise import Model, fields
 import os, uuid
 import datetime, pytz
 
 TORTOISE_ORM = {
-    "connections": { "default": os.environ["DB_URL"] },
+    "connections": { "default": re.sub(r"^postgresql://", "postgres://", os.environ["DB_URL"]) },
 
     "apps": {
         "user": {

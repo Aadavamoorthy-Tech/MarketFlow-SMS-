@@ -8,6 +8,7 @@ from tortoise.transactions import in_transaction
 
 from . import forms
 from lib.cache import Cache
+from lib.config import ENGINE_HOST
 from modules.user.models import User
 from modules.stock.models import Stock, StockEntry
 
@@ -17,7 +18,6 @@ router = APIRouter()
 
 @router.post('/login')
 async def login(form: forms.LoginForm):
-    print(form.username, form.password, flush=True)
     if form.username == os.environ['ADMIN_USERNAME'] and \
         form.password == os.environ['ADMIN_PASSWORD']:
             return { "token": middleware.sign_jwt({ "username": form.username, "password": form.password }) }
@@ -34,27 +34,27 @@ async def post_news(data: forms.NewsForm, _: None = Depends(middleware.check_adm
 
 @router.get('/stock')
 async def get_status(_: None = Depends(middleware.check_admin)):
-    res = requests.get(os.environ['ENGINE_HOST'] + '/')
+    res = requests.get(ENGINE_HOST + '/')
     return res.json()
 
 @router.post('/stock')
 async def start_provider(_: None = Depends(middleware.check_admin)):
-    requests.post(os.environ['ENGINE_HOST'] + '/')
+    requests.post(ENGINE_HOST + '/')
     return {  "message": "Stock provider started successfully" }
 
 @router.delete('/stock')
 async def stop_provider(_: None = Depends(middleware.check_admin)):
-    requests.delete(os.environ['ENGINE_HOST'] + '/')
+    requests.delete(ENGINE_HOST + '/')
     return {  "message": "Stock provider stopped successfully" }
 
 @router.post('/events')
 async def trigger_event(data: forms.StockEventForm, _: None = Depends(middleware.check_admin)):
-    requests.post(os.environ['ENGINE_HOST'] + '/events', json={"events": data.events})
+    requests.post(ENGINE_HOST + '/events', json={"events": data.events})
     return { "message": "Stock event triggered successfully" }
 
 @router.post('/patterns')
 async def trigger_pattern(data: forms.StockEventForm, _: None = Depends(middleware.check_admin)):
-    requests.post(os.environ['ENGINE_HOST'] + '/patterns', json={"events": data.events})
+    requests.post(ENGINE_HOST + '/patterns', json={"events": data.events})
     return { "message": "Stock pattern triggered successfully" }
 
 

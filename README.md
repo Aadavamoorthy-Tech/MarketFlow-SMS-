@@ -174,3 +174,50 @@ Every admin action is also available over REST. Log in to get a token and send i
 Available patterns: `bullish_flag`, `bearish_flag`, `bullish_pennant`, `bearish_pennant`, `double_top`, `double_bottom`, `head_and_shoulders`, `inverse_head_and_shoulders`, `rising_wedge`, `falling_wedge`, `rectangle`, `cup_and_handle`, `inverted_cup_and_handle`.
 
 The API runs at `http://localhost:8000`. The full spec is in `Marketflow.openapi.json`.
+
+---
+
+## 🌐 Deployment (Render + Vercel)
+
+The backend runs on [Render](https://render.com) from the `render.yaml` Blueprint, and the React client runs on [Vercel](https://vercel.com).
+
+### 1. Backend on Render
+
+1. In the Render dashboard, choose **New → Blueprint** and connect this repository.
+2. When prompted, enter `ADMIN_USERNAME` and `ADMIN_PASSWORD` for the admin panel. `SECRET` is generated automatically.
+3. Apply the Blueprint. It creates:
+   * `marketflow-db`: PostgreSQL
+   * `marketflow-cache`: Key Value (Redis-compatible)
+   * `marketflow-engine`: private service running the market simulation (always one instance)
+   * `marketflow-mira`: private service for the Mira assistant (optional; see the comment in `render.yaml`)
+   * `marketflow-api`: public web service. Database migrations run automatically before each deploy.
+4. Note the API's public URL, for example `marketflow-api.onrender.com`.
+
+All resources are created in the `singapore` region. To use a different region, change every `region:` in `render.yaml` before the first deploy; it can't be changed later.
+
+Auto-deploy is turned off on purpose: redeploying the engine stops the market. Deploy manually from the dashboard, and never during an event.
+
+### 2. Client on Vercel
+
+1. Import this repository as a new Vercel project and set **Root Directory** to `client`. Vercel detects Vite automatically.
+2. Add these environment variables:
+   ```
+   VITE_HOST=marketflow-api.onrender.com   # API host only: no https://, no trailing slash
+   VITE_PROD=true                          # use https:// and wss://
+   ```
+3. Deploy. These variables are baked in at build time, so redeploy whenever they change.
+
+### 3. Prepare the event
+
+Open `https://<your-app>.vercel.app/admin` and log in with the admin credentials from step 1:
+
+1. **Stocks:** add the stocks to trade.
+2. **Users:** create participant accounts, or let people sign up and verify them.
+3. **Market Control:** start the market when the event begins.
+
+### Event-day checklist
+
+* Use paid instances only. Free services go to sleep when idle, which stops the market and drops live connections.
+* Do a dry run with a few users beforehand: start the market, place trades, trigger a pattern and post news.
+* Don't deploy while the event is running.
+* The API can be scaled to several instances if needed. The engine must stay at one.

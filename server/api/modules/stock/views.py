@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends
 import requests, os, asyncio, json
 import middleware
 from lib.cache import Cache
+from lib.config import MIRA_HOST
 from lib.pubsub import PubSub
 from . import logic, consumer
 
@@ -32,5 +33,5 @@ router.add_websocket_route('/', consumer.StockConsumer.as_asgi())
 @router.get('/mira/{stock_id}')
 async def ask_mira(stock_id: str, user: str = Depends(middleware.get_user)):
     data = await logic.ask_mira(user, stock_id, CACHE)
-    res = requests.post(os.environ['MIRA_HOST'], json=data)
+    res = requests.post(MIRA_HOST + '/', json=data)
     return res.json()
