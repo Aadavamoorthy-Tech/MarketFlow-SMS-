@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Play, Square, ShieldAlert, Settings2, Activity } from "lucide-react";
+import { Play, Square, ShieldAlert, Settings2 } from "lucide-react";
 import { makeRequest, showMessage } from "../../lib/utils";
 
 const Control = () => {
@@ -31,7 +31,7 @@ const Control = () => {
                         Market is {isOpen ? 'OPEN' : 'HALTED'}
                     </h2>
                     <p className="text-secondary-foreground mb-8">
-                        {isOpen ? 'Trading is active. MIRA is running.' : 'Trading is paused for all users.'}
+                        {isOpen ? 'Trading is active.' : 'Trading is paused for all users.'}
                     </p>
 
                     <button
@@ -53,13 +53,6 @@ const Control = () => {
                             </div>
                         </li>
                         <li className="flex gap-4 items-start">
-                            <div className="mt-0.5 bg-secondary text-secondary-foreground p-1.5 rounded"><Activity className="w-4 h-4" /></div>
-                            <div>
-                                <div className="font-medium">MIRA paused</div>
-                                <div className="text-sm text-secondary-foreground">AI agents halt all automated trading and analysis.</div>
-                            </div>
-                        </li>
-                        <li className="flex gap-4 items-start">
                             <div className="mt-0.5 bg-secondary text-secondary-foreground p-1.5 rounded"><Settings2 className="w-4 h-4" /></div>
                             <div>
                                 <div className="font-medium">Prices frozen</div>
@@ -77,8 +70,8 @@ const Control = () => {
                     </h3>
                     <p className="text-secondary-foreground mb-6">
                         {isOpen
-                            ? 'Trading will be disabled for everyone and MIRA will pause. Charts stay visible but frozen at the last price.'
-                            : 'Trading will resume for all verified users. MIRA agents will restart their activity.'}
+                            ? 'Trading will be disabled for everyone. Charts stay visible but frozen at the last price.'
+                            : 'Trading will resume for all verified users.'}
                     </p>
                     <div className="flex gap-3 justify-end">
                         <button onClick={() => setShowConfirm(false)} className="px-4 py-2 rounded-lg font-medium hover:bg-secondary transition-colors">

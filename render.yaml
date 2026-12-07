@@ -10,7 +10,6 @@
 #  - Free Postgres expires 30 days after creation (14-day grace period, then it is deleted).
 #  - Free services can't receive private-network traffic, so the API calls the engine on
 #    its public URL. ENGINE_KEY makes sure only the API can control it.
-#  - Mira is not included: private services and enough RAM for torch are paid only.
 #
 # All resources must be in the same region. Region can't be changed after creation.
 

@@ -81,7 +81,7 @@ cd MarketFlow-SMS-
 docker compose up -d
 ```
 
-This starts the services `client`, `api`, `engine`, `mira`, `cache` (Redis) and `db` (PostgreSQL). The first start takes a minute while dependencies install. Follow the logs with `docker compose logs -f api`.
+This starts the services `client`, `api`, `engine`, `cache` (Redis) and `db` (PostgreSQL). The first start takes a minute while dependencies install. Follow the logs with `docker compose logs -f api`.
 
 ### 2. Create the database tables
 
@@ -226,5 +226,4 @@ Open `https://<your-app>.vercel.app/admin` and log in:
 * **Postgres expires 30 days after creation** and is deleted 14 days after that. Create the Blueprint within a month of the event.
 * **Sleeping services take about a minute to wake.** After a wake-up or a Render restart (which can happen at any time on the free tier), check **Market Control** and start the market again if it is halted.
 * **Deploys stop the market.** Auto-deploy is turned off; deploy manually, and never during the event.
-* **Mira is not deployed**, because it needs a paid private service with more memory. The "ask Mira" feature shows an error; everything else works.
 * **The cache is not persisted.** That's fine: it only holds live prices, which the engine rebuilds from Postgres.

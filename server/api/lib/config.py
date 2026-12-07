@@ -11,6 +11,3 @@ if ENGINE_HOST is None: raise RuntimeError("ENGINE_HOST must be set")
 
 # Sent with every request to the engine; must match the engine's ENGINE_KEY (if it has one)
 ENGINE_HEADERS = {'X-Engine-Key': os.environ['ENGINE_KEY']} if os.environ.get('ENGINE_KEY') else {}
-
-# Optional: Mira is not deployed on the free tier
-MIRA_HOST = service_url('MIRA_HOST')

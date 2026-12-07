@@ -30,7 +30,6 @@ services:
       - CACHE_SSL=false
       - CACHE_SSL_CERT=None
       - ENGINE_HOST=http://engine:8000
-      - MIRA_HOST=http://mira:8000
       - TORTOISE_ORM=lib.db.TORTOISE_ORM
     command: ["/bin/sh", "-c", "pip install -r requirements.txt && exec fastapi dev main.py --host 0.0.0.0"]
   
@@ -50,12 +49,6 @@ services:
   cache:
     image: "redis:alpine"
 
-  mira:
-    image: "pytorch/pytorch:latest"
-    volumes:
-      - ./server/mira:/app
-    working_dir: /app
-    command: ["/bin/sh", "-c", "pip install -r requirements.txt && exec fastapi dev main.py --host 0.0.0.0"]
   db:
     image: "postgres:18-alpine"
     environment:
