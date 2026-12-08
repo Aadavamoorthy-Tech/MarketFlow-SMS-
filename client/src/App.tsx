@@ -18,6 +18,7 @@ const ProtectedRoute = ({ elem }: { elem: React.ReactNode }) => {
 
 
 const App = () => {
+	const logged = useAuthStore(state => state.logged)
 	const login = useAuthStore(state => state.setLogged)
 	const profile = useUserStore(state => state.update)
 	const [checking, setChecking] = useState(() => Boolean(localStorage.getItem('token')) && window.location.pathname !== '/admin')
@@ -98,7 +99,7 @@ const App = () => {
 					<Route path="/stocks" element={<ProtectedRoute elem={<Stock />} />} />
 					<Route path="/transactions" element={<ProtectedRoute elem={<TransactionPage />} />} />
 					<Route path="/leaderboard" element={<Leaderboard />} />
-					<Route path="/" element={<HomePage />} />
+					<Route path="/" element={logged ? <Navigate to="/stocks" replace /> : <HomePage />} />
 					<Route path="/admin" element={<AdminPage />} />
 				</Routes>}
 			</BrowserRouter>
