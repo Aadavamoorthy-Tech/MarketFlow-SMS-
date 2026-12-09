@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import type { Transaction } from "../../lib/types"
-import { getBuyPrice, getSellPrice, makeRequest } from "../../lib/utils"
+import { getBuyPrice, getErrorMessage, getSellPrice, makeRequest } from "../../lib/utils"
 
 const formatCurrency = (v: number) =>
   v.toLocaleString("en-IN", { style: "currency", currency: "INR" })
@@ -15,6 +15,8 @@ const dateFormatter = Intl.DateTimeFormat('en-US', {
   hour12: true    
 })
 
+const PAGE_SIZE = 25
+
 type UserType = {
   portfolio: number
   balance: number
@@ -25,22 +27,69 @@ const TransactionPage = () => {
   const [user, setUser] = useState<UserType | null>(null)
   const [rows, setRows] = useState<Transaction[]>([])
   const [search, setSearch] = useState("")
+  const [query, setQuery] = useState("")
+  const [hasMore, setHasMore] = useState(true)
+  const [loading, setLoading] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const page = useRef(0)
+  const busy = useRef(false)
+  const generation = useRef(0)
+  const sentinel = useRef<HTMLDivElement>(null)
 
+  // Debounce the search box so we don't hit the server on every keystroke
   useEffect(() => {
-    const run = async () => {
-      try {
-        const res = await makeRequest('transact', 'GET', undefined, true)
-        const data = res["transactions"] as Transaction[]
-        setUser(res["user"])
-        setRows(data)
-      } catch (e) {
-        console.error(e)
+    const t = setTimeout(() => setQuery(search.trim()), 300)
+    return () => clearTimeout(t)
+  }, [search])
+
+  // A new query invalidates everything loaded so far
+  useEffect(() => {
+    page.current = 0
+    busy.current = false
+    generation.current++
+    setRows([])
+    setHasMore(true)
+    setFailed(false)
+  }, [query])
+
+  const loadMore = useCallback(async () => {
+    if (busy.current) return
+    busy.current = true
+    setLoading(true)
+    const gen = generation.current
+    const next = page.current + 1
+    try {
+      const params = new URLSearchParams({ page: String(next), limit: String(PAGE_SIZE), search: query })
+      const res = await makeRequest(`transact/?${params}`, 'GET', undefined, true)
+      if (gen !== generation.current) return // the search changed while this request was in flight
+      if (!Array.isArray(res.transactions)) throw new Error(getErrorMessage(res) ?? 'Request failed')
+      page.current = next
+      if (res.user) setUser(res.user)
+      setRows(prev => prev.concat(res.transactions as Transaction[]))
+      setHasMore(res.has_more)
+      setFailed(false)
+    } catch (e) {
+      if (gen !== generation.current) return
+      console.error(e)
+      setFailed(true)
+    } finally {
+      if (gen === generation.current) {
+        busy.current = false
+        setLoading(false)
       }
     }
-    run()
-  }, [])
+  }, [query])
 
-  const filtered = rows.filter(row => row.stock.toLowerCase().includes(search.toLowerCase()))
+  // Load the next page whenever the sentinel below the table scrolls into view
+  useEffect(() => {
+    const el = sentinel.current
+    if (!el || !hasMore || failed) return
+    const observer = new IntersectionObserver(entries => {
+      if (entries[0].isIntersecting) loadMore()
+    }, { rootMargin: '200px' })
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [hasMore, failed, loadMore, rows.length])
 
   return (
     <main className="flex-1 bg-background p-8 overflow-y-auto">
@@ -70,7 +119,7 @@ const TransactionPage = () => {
           <div className="p-4 border-b border-border flex items-center justify-between">
             <div className="ms-auto relative">
               <input 
-                type="text" onChange={(e) => setSearch(e.currentTarget.value)}
+                type="text" value={search} onChange={(e) => setSearch(e.currentTarget.value)}
                 placeholder="Search Stock" 
                 className="bg-background border border-border rounded-lg px-4 py-1.5 text-sm focus:outline-none focus:border-primary w-[200px]"
               />
@@ -89,7 +138,7 @@ const TransactionPage = () => {
               </tr>
             </thead>
             <tbody className="tabular-nums">
-              {filtered.map((row, idx) => 
+              {rows.map((row, idx) => 
                 <tr key={idx} className="border-b border-border/50 bg-primary/5 hover:bg-primary/10 transition-colors">
                   <td className="p-4 text-secondary-foreground">{dateFormatter.format(Date.parse(row.timestamp))}</td>
                   <td className="p-4 font-semibold text-foreground">{row.stock}</td>
@@ -106,6 +155,13 @@ const TransactionPage = () => {
               )}
             </tbody>
           </table>
+
+          <div ref={sentinel} className="p-4 text-center text-sm text-secondary-foreground">
+            {failed ? <button onClick={loadMore} className="underline">Failed to load. Retry</button>
+              : loading ? 'Loading...'
+              : !hasMore && rows.length === 0 ? 'No transactions found'
+              : null}
+          </div>
         </div>
       </div>
     </main>

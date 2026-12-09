@@ -126,24 +126,33 @@ async def transact(stock_id: str, units: int, user_id: str):
         else await sell_stock(user, stock, -units, holding)
     )
 
-async def get_transactions(user_id: str):
+async def get_transactions(user_id: str, page: int = 1, limit: int = 25, search: str = ""):
     user = await user_models.User.get_or_none(uid=user_id)
     if not user: raise HTTPException(404, detail={"message": "User not found!"})
 
-    transactions = await models.Transaction.filter(user=user)\
-        .order_by('-timestamp').all().prefetch_related('stock')
+    query = models.Transaction.filter(user=user)
+    if search: query = query.filter(stock__name__icontains=search)
 
-    portfolio, balance = await get_portfolio(user_id, user)
-    return {
+    # Fetch one extra row to know whether another page exists without a COUNT query
+    transactions = await query.order_by('-timestamp', '-id')        .offset((page - 1) * limit).limit(limit + 1).prefetch_related('stock')
+    has_more = len(transactions) > limit
+
+    res = {
         "transactions": [{
             "stock": transaction.stock.name,
             "units": transaction.num_units,
             "price": transaction.price,
             "timestamp": transaction.timestamp
-        } for transaction in transactions],
-        "user": {
+        } for transaction in transactions[:limit]],
+        "has_more": has_more
+    }
+
+    # The portfolio summary is independent of the page, so only compute it once
+    if page == 1:
+        portfolio, balance = await get_portfolio(user_id, user)
+        res["user"] = {
             "portfolio": portfolio,
             "balance": balance,
             "pnl": portfolio - 100000
         }
-    }
+    return res

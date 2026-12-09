@@ -1,14 +1,16 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { useAuthStore, useUserStore } from './lib/store'
 import { NavLink, BrowserRouter, Navigate, Routes, Route, useLocation } from 'react-router'
 import { SERVER_HOST, PROD, showMessage } from './lib/utils'
 
-import Stock from './pages/stock/page'
-// import Portfolio from './pages/portfolio/page'
 import HomePage from './pages/auth/page'
-import TransactionPage from './pages/transactions/page'
-import Leaderboard from './pages/leaderboard/page'
-import AdminPage from './pages/admin/page'
+
+// Loaded on demand so the chart libraries and admin UI stay out of the initial bundle
+const Stock = lazy(() => import('./pages/stock/page'))
+// const Portfolio = lazy(() => import('./pages/portfolio/page'))
+const TransactionPage = lazy(() => import('./pages/transactions/page'))
+const Leaderboard = lazy(() => import('./pages/leaderboard/page'))
+const AdminPage = lazy(() => import('./pages/admin/page'))
 
 const ProtectedRoute = ({ elem }: { elem: React.ReactNode }) => {
 	const logged = useAuthStore(state => state.logged)
@@ -95,13 +97,13 @@ const App = () => {
 			<BrowserRouter>
 				<Navbar />
 
-				{authError ? <div className="text-white mt-[6rem] px-10">Unable to verify your session. Please refresh and try again.</div> : checking ? <div className="text-white mt-[6rem] px-10">Checking your session...</div> : <Routes>
+				{authError ? <div className="text-white mt-[6rem] px-10">Unable to verify your session. Please refresh and try again.</div> : checking ? <div className="text-white mt-[6rem] px-10">Checking your session...</div> : <Suspense fallback={<div className="text-white mt-[6rem] px-10">Loading...</div>}><Routes>
 					<Route path="/stocks" element={<ProtectedRoute elem={<Stock />} />} />
 					<Route path="/transactions" element={<ProtectedRoute elem={<TransactionPage />} />} />
 					<Route path="/leaderboard" element={<Leaderboard />} />
 					<Route path="/" element={logged ? <Navigate to="/stocks" replace /> : <HomePage />} />
 					<Route path="/admin" element={<AdminPage />} />
-				</Routes>}
+				</Routes></Suspense>}
 			</BrowserRouter>
 		</>
 	)
